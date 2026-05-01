@@ -310,24 +310,25 @@ def load_config(explicit_path: str | None) -> dict[str, Any]:
 def _pick_default_provider(providers: dict[str, Any]) -> str | None:
     """Pick a sensible default if the config file did not specify one.
 
-    Prefers Tavily (LLM-friendly), then Perplexity (cheap), then Brave / Serper
-    (paid raw search), then DuckDuckGo / MWMBL (zero-config) so the skill works
-    even without any API key.
+    Prefers native zero-config providers (DuckDuckGo, MWMBL) so the skill
+    works out of the box without any API key. Falls back to paid raw-search
+    providers (Brave, Serper, Tavily, Exa, Google CSE) and then to LLM-backed
+    providers (Perplexity) if no native provider is available.
     """
     preference = (
-        "tavily",
-        "perplexity",
+        "duckduckgo",
+        "mwmbl",
         "brave",
+        "tavily",
         "serper",
         "exa",
         "google-cse",
-        "duckduckgo",
-        "mwmbl",
+        "perplexity",
     )
     for name in preference:
-        if name in providers and _has_credentials(name, providers[name]):
-            return name
         if name in _NO_AUTH_PROVIDERS:
+            return name
+        if name in providers and _has_credentials(name, providers[name]):
             return name
     for name, cfg in providers.items():
         if _has_credentials(name, cfg):

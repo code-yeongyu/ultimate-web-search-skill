@@ -1,10 +1,10 @@
 {
   "$schema": "Documented in references/providers/index.md and references/setup.md",
-  "$comment_default": "Provider used when --provider/--all is not given on the CLI. Skill auto-picks duckduckgo if you omit this.",
-  "default": "tavily",
+  "$comment_default": "Provider used when --provider/--all is not given on the CLI. Skill auto-picks duckduckgo (zero-config) if you omit this. Native (no-auth) providers are preferred so the skill works out of the box.",
+  "default": "duckduckgo",
 
-  "$comment_fallback": "OPTIONAL ordered chain of provider names. When the default provider errors OR returns zero results, the skill falls through this list sequentially, stopping at the first that produces results. Providers without configured credentials are silently skipped, which makes this future-proof for slots you haven't filled yet.",
-  "fallback": ["brave", "duckduckgo", "mwmbl"],
+  "$comment_fallback": "OPTIONAL ordered chain of provider names. When the default provider errors OR returns zero results, the skill falls through this list sequentially, stopping at the first that produces results. Providers without configured credentials are silently skipped, which makes this future-proof for slots you haven't filled yet. Recommended order: native (zero-config) -> paid raw search -> LLM-backed.",
+  "fallback": ["mwmbl", "brave", "tavily", "anthropic", "openai"],
 
   "$comment_max_results": "Default cap for results per provider. Each provider clamps to its own server-side max (see references/providers/<name>.md).",
   "maxResults": 10,

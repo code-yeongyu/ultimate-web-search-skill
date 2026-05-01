@@ -138,10 +138,12 @@ Add `fallback` to your config and the skill runs providers in order, stopping at
 
 ```json
 {
-  "default": "brave",
-  "fallback": ["openai", "duckduckgo", "mwmbl"]
+  "default": "duckduckgo",
+  "fallback": ["mwmbl", "brave", "tavily", "anthropic", "openai"]
 }
 ```
+
+Recommended ordering: native zero-config providers first (so the skill works without any key), then paid raw-search, then LLM-backed.
 
 Behavior:
 
@@ -153,7 +155,7 @@ Behavior:
 `--list-providers` displays the resolved chain at the bottom:
 
 ```
-Fallback chain:   brave -> openai (skipped: no credentials) -> duckduckgo -> mwmbl
+Fallback chain:   duckduckgo -> mwmbl -> brave -> tavily (skipped: no credentials) -> anthropic (skipped: no credentials) -> openai (skipped: no credentials)
 ```
 
 ### When to use a fallback chain

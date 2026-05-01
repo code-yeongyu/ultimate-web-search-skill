@@ -15,18 +15,32 @@ The skill loads the first config file it finds in this order:
 
 After loading the file, env-var fallbacks fill in gaps (so you can ship a partial config and let CI inject the secrets via env).
 
-Shared minimum config:
+Shared minimum config (zero-config example — works without any API keys):
 
 ```json
 {
-  "default": "tavily",
+  "default": "duckduckgo",
+  "fallback": ["mwmbl"],
+  "maxResults": 10,
+  "providers": {}
+}
+```
+
+Add API keys when you want richer results:
+
+```json
+{
+  "default": "duckduckgo",
+  "fallback": ["mwmbl", "brave", "tavily", "anthropic", "openai"],
   "maxResults": 10,
   "providers": {
-    "tavily": {"apiKey": "tvly-..."},
-    "perplexity": {"apiKey": "pplx-..."}
+    "brave": {"apiKey": "BSA..."},
+    "tavily": {"apiKey": "tvly-..."}
   }
 }
 ```
+
+Native zero-config providers (`duckduckgo`, `mwmbl`) are preferred as the default so the skill works out of the box. Add paid providers to the `fallback` chain — they activate the moment you paste a key.
 
 Quick start:
 
@@ -90,7 +104,7 @@ MWMBL is a volunteer-run open-source search index. Be polite — there is no pub
    ```
    Or export `TAVILY_API_KEY`.
 
-Recommended default for LLM agents — Tavily's snippets are pre-cleaned for downstream consumption.
+Strong choice for LLM agents — Tavily's snippets are pre-cleaned for downstream consumption. Slot it early in your `fallback` chain (right after the native zero-config providers) for quality results once you have a key.
 
 ---
 

@@ -1,0 +1,83 @@
+{
+  "$schema": "Documented in references/providers.md and references/setup.md",
+  "$comment_default": "Provider used when --provider/--all is not given on the CLI.",
+  "default": "tavily",
+
+  "$comment_max_results": "Default cap for results per provider. Each provider clamps to its own server-side max (see references/providers.md).",
+  "maxResults": 10,
+
+  "$comment_providers": "Configure ONLY the providers you have credentials for. Unconfigured providers are silently skipped (no error, no fake results).",
+  "providers": {
+    "exa": {
+      "apiKey": "EXA_API_KEY_OPTIONAL_BUT_HIGHER_QUOTA_WITH_KEY"
+    },
+    "tavily": {
+      "apiKey": "tvly-XXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+    },
+    "brave": {
+      "apiKey": "BSAxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "serper": {
+      "apiKey": "0123456789abcdef0123456789abcdef01234567"
+    },
+    "google-cse": {
+      "apiKey": "AIzaXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "searchEngineId": "017576662512468239146:omuauf_lfve"
+    },
+    "z-ai": {
+      "apiKey": "Bearer-token-from-z.ai"
+    },
+    "perplexity": {
+      "apiKey": "pplx-XXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "$comment_model": "OPTIONAL. Perplexity has a pure /search endpoint that does NOT require a model. Leave model unset (or null) to use it. If you set model, the skill switches to /chat/completions with sonar-* models which generate an answer in addition to results.",
+      "model": null,
+      "$baseUrl_default": "https://api.perplexity.ai/search (pure search) | https://api.perplexity.ai/chat/completions (sonar)",
+      "baseUrl": null
+    },
+    "xai": {
+      "apiKey": "xai-XXXXXXXXXXXXXXXXXXXXXXXX",
+      "$comment_model": "OPTIONAL. xAI search lives behind a model (Responses API + web_search tool). Default is grok-4 if you omit this. Set explicitly only if you want a specific Grok variant.",
+      "model": null,
+      "$baseUrl_default": "https://api.x.ai/v1/responses",
+      "baseUrl": null
+    },
+    "openai": {
+      "apiKey": "sk-proj-XXXXXXXXXXXXXXXXXXXX",
+      "$comment_model": "OPTIONAL. OpenAI hosted web search lives behind a model (Responses API + web_search tool). Default picked by the skill if omitted. Set only if you want a specific GPT variant.",
+      "model": null,
+      "searchContextSize": "medium",
+      "$comment_modes": "live = real-time web; cached = OpenAI snapshot",
+      "mode": "live",
+      "$baseUrl_default": "https://api.openai.com/v1/responses",
+      "baseUrl": null
+    },
+    "anthropic": {
+      "apiKey": "sk-ant-XXXXXXXXXXXXXXXXXXXX",
+      "$comment_model": "OPTIONAL. Anthropic web_search tool runs through Messages API + a Claude model. Default picked by the skill if omitted.",
+      "model": null,
+      "$comment_max_uses": "How many search calls Claude is allowed to make per request. Caps cost. Default 5.",
+      "maxUses": 5,
+      "$baseUrl_default": "https://api.anthropic.com/v1/messages",
+      "baseUrl": null
+    }
+  },
+    "xai": {
+      "apiKey": "xai-XXXXXXXXXXXXXXXXXXXXXXXX",
+      "model": "grok-4.3"
+    },
+    "openai": {
+      "apiKey": "sk-proj-XXXXXXXXXXXXXXXXXXXX",
+      "model": "gpt-5.5",
+      "searchContextSize": "medium",
+      "$comment_modes": "live = real-time web; cached = OpenAI snapshot",
+      "mode": "live"
+    }
+  },
+
+  "$comment_filters": "Optional global domain filters applied to every search call. CLI --include/--exclude overrides these per-call.",
+  "allowedDomains": [],
+  "blockedDomains": [],
+
+  "$comment_temp_dir": "Where raw + normalized result JSON files are written. Override via $WEBSEARCH_TMP_DIR or --tmp-dir.",
+  "tmpDir": "/tmp/web-search"
+}

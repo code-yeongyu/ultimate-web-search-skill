@@ -75,7 +75,7 @@ MWMBL is a volunteer-run open-source search index. Be polite — there is no pub
    ```
    Or export `EXA_API_KEY` in your shell.
 
-Exa accepts anonymous calls without a key (lower quota). The skill auto-detects this — leave the `apiKey` empty to run anonymously.
+> **Heads-up**: Earlier docs claimed Exa accepted anonymous calls. Exa changed that policy in 2026 — calls without a key now return `402 Payment Required`. A real API key is required.
 
 ---
 

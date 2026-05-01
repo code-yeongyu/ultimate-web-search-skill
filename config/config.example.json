@@ -11,8 +11,8 @@
   "$comment_providers": "Configure ONLY the providers you have credentials for. Unconfigured providers are silently skipped (no error, no fake results). The two zero-config providers (duckduckgo, mwmbl) require no entry here - they always work.",
   "providers": {
     "exa": {
-      "$comment": "Anonymous tier works without apiKey but with stricter quotas.",
-      "apiKey": "EXA_API_KEY_OPTIONAL",
+      "$comment": "API key required as of 2026. Anonymous calls return 402 Payment Required.",
+      "apiKey": "exa-XXXXXXXXXXXXXXXXXXXXXXXX",
       "$baseUrl_default": "https://api.exa.ai/search",
       "baseUrl": null
     },

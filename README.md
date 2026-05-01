@@ -21,7 +21,7 @@ Agent harnesses already have a way to load skills on demand. Embedding web searc
 |---|---|---|
 | `duckduckgo` | **none** | Free Instant Answer API. Zero-config. |
 | `mwmbl` | **none** | Free open-source independent index. Zero-config. |
-| `exa` | API key (optional) | Anonymous tier works without a key. |
+| `exa` | API key | Semantic / neural search. (Anonymous calls disabled in 2026.) |
 | `tavily` | API key | LLM-friendly result snippets. |
 | `brave` | API key | Independent index. Good for privacy-sensitive queries. |
 | `serper` | API key | Google results via paid proxy. |

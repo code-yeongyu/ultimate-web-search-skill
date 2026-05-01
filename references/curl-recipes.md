@@ -42,21 +42,17 @@ curl -fsSL --get \
   | jq '.[] | {title: ([.title[].value] | join("")), url: .url}'
 ```
 
-## exa (anonymous tier or with key)
+## exa
 
 ```bash
-# Anonymous (lower quota):
-curl -fsSL -X POST "https://api.exa.ai/search" \
-  -H "Content-Type: application/json" \
-  -d '{"query": "kubernetes 1.31 release notes", "numResults": 10}'
-
-# With API key:
 curl -fsSL -X POST "https://api.exa.ai/search" \
   -H "Content-Type: application/json" \
   -H "x-api-key: ${EXA_API_KEY}" \
   -d '{"query": "kubernetes 1.31 release notes", "numResults": 10}' \
   | jq '.results[] | {title, url, score}'
 ```
+
+> Anonymous calls are no longer accepted (return `402 Payment Required` since 2026).
 
 ## tavily
 

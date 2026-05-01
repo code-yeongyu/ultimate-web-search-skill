@@ -311,16 +311,16 @@ def load_config(explicit_path: str | None) -> dict[str, Any]:
 def _pick_default_provider(providers: dict[str, Any]) -> str | None:
     """Pick a sensible default if the config file did not specify one.
 
-    Prefers Tavily (LLM-friendly), then Perplexity (cheap), then Exa
-    (anonymous-tier capable), then DuckDuckGo / MWMBL (zero-config) so the
-    skill works even without any API key.
+    Prefers Tavily (LLM-friendly), then Perplexity (cheap), then Brave / Serper
+    (paid raw search), then DuckDuckGo / MWMBL (zero-config) so the skill works
+    even without any API key.
     """
     preference = (
         "tavily",
         "perplexity",
-        "exa",
         "brave",
         "serper",
+        "exa",
         "google-cse",
         "duckduckgo",
         "mwmbl",
@@ -350,11 +350,10 @@ def _has_credentials(provider: str, cfg: Any) -> bool:
         return True
     if not isinstance(cfg, dict):
         return False
-    if provider == "exa":
-        # Exa accepts anonymous calls (with stricter quota).
-        return True
     if provider == "google-cse":
         return _truthy_str(cfg.get("apiKey")) and _truthy_str(cfg.get("searchEngineId"))
+    # Exa formerly accepted anonymous calls but as of 2026 returns 402 Payment
+    # Required without a key. Treat it like every other paid provider.
     return _truthy_str(cfg.get("apiKey"))
 
 
@@ -618,10 +617,10 @@ def build_exa(
     allowed: list[str] | None,
     blocked: list[str] | None,
 ) -> tuple[str, str, dict[str, str], dict[str, Any] | None]:
-    headers: dict[str, str] = {"Content-Type": "application/json"}
-    api_key = cfg.get("apiKey")
-    if _truthy_str(api_key):
-        headers["x-api-key"] = api_key
+    headers: dict[str, str] = {
+        "Content-Type": "application/json",
+        "x-api-key": cfg.get("apiKey", ""),
+    }
     body: dict[str, Any] = {"query": query, "numResults": _clamp(max_results, 1, MAX_RESULTS_CAPS["exa"])}
     if allowed:
         body["includeDomains"] = allowed

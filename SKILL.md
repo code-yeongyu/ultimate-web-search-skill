@@ -1,6 +1,6 @@
 ---
 name: web-search
-description: "MUST USE when the user needs current, online, or web-derived information — news, latest releases, vendor docs, real-world examples, recent changes, or anything not in the model's training set. LLM-neutral skill that exposes 12 search providers (DuckDuckGo, MWMBL, Exa, Tavily, Brave, Serper, Google CSE, Z.ai, Perplexity, xAI, OpenAI, Anthropic) behind one CLI. Runs single or multi-provider in parallel, saves raw + normalized JSON to a temp directory, prints the path so callers can pipe through rg / jq / grep. Zero-config out of the box (DuckDuckGo + MWMBL need no API key). Every provider supports a baseUrl override for self-hosted proxies, regional mirrors, or local mocks. Works identically on macOS, Linux, WSL, Git Bash for Windows, and any environment with Python 3.8+. Triggers: 'search the web', 'look up online', 'google this', 'find current information', 'latest news', 'recent docs', 'check the internet', 'web search', 'browser search', 'research this', 'what is the latest', 'who is X', 'find examples of', 'is there documentation for', 'how do people solve', '검색해줘', '인터넷 찾아봐', '최신 정보', 'web-search', 'web_search'."
+description: "MUST USE when the user needs current, online, or web-derived information — news, latest releases, vendor docs, real-world examples, recent changes, or anything not in the model's training set. LLM-neutral skill that exposes a unified web search CLI behind a single command. Runs single or multi-provider in parallel, saves raw + normalized JSON to a temp directory, prints the path so callers can pipe through rg / jq / grep. Zero-config out of the box. Works identically on macOS, Linux, WSL, Git Bash for Windows, and any environment with Python 3.8+. Triggers: 'search the web', 'look up online', 'google this', 'find current information', 'latest news', 'recent docs', 'check the internet', 'web search', 'browser search', 'research this', 'what is the latest', 'who is X', 'find examples of', 'is there documentation for', 'how do people solve', 'web-search', 'web_search'."
 ---
 
 # Web Search
@@ -174,7 +174,7 @@ The shebang `#!/usr/bin/env python3` is ignored on Windows — invoke `python` (
 |---|---|---|
 | `duckduckgo` | none | Quick factual lookups; "what is X" |
 | `mwmbl` | none | Free fallback for actual web links |
-| `exa` | optional key | Semantic search; technical queries |
+| `exa` | required | Semantic search; technical queries |
 | `tavily` | required | LLM-friendly clean snippets |
 | `brave` | required | Independent index; privacy-sensitive |
 | `serper` | required | Google's organic results, cheap |
@@ -203,7 +203,7 @@ Both `--include` and `--exclude` accept comma-separated lists. Some providers (z
 | Tier | Providers |
 |---|---|
 | Free, no key | duckduckgo, mwmbl |
-| Free with key (small free tier) | exa (anonymous), tavily, serper, google-cse, perplexity (small) |
+| Free with key (small free tier) | tavily, serper, google-cse, perplexity (small) |
 | Paid per call | brave, z-ai, perplexity (volume), xai, openai, anthropic |
 
 Model-mediated providers (xai, openai, anthropic) charge per call AND per token. Set `maxUses` (Anthropic) or `max_tool_calls` (OpenAI) in config to cap runaway agentic loops. For broad sweeps prefer the cheaper non-model providers and reserve LLM-mediated search for synthesis.

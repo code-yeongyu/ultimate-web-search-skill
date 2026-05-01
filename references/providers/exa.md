@@ -1,6 +1,6 @@
 # exa
 
-[Exa](https://exa.ai) — semantic / neural search. **API key optional** (anonymous tier with smaller quotas works).
+[Exa](https://exa.ai) — semantic / neural search. **API key required** as of 2026 (anonymous calls now return `402 Payment Required`).
 
 ## At a glance
 
@@ -9,10 +9,10 @@
 | Provider ID | `exa` |
 | Default endpoint | `https://api.exa.ai/search` |
 | Method | `POST` |
-| Auth | header `x-api-key: <key>` (optional) |
+| Auth | header `x-api-key: <key>` (required) |
 | Model | n/a |
 | Server max results | 20 |
-| Free tier | anonymous tier; signed-up tier has higher quotas |
+| Free tier | none — Exa removed anonymous access in 2026 |
 | Pricing | usage-based — see [exa.ai/pricing](https://exa.ai/pricing) |
 
 ## When to use
@@ -35,14 +35,14 @@
    export EXA_API_KEY="exa_..."
    ```
 
-The skill auto-detects an empty `apiKey` and falls back to anonymous mode.
+> **Note**: Earlier versions of this skill claimed Exa accepted anonymous calls. Exa changed that policy in 2026 — calls without a key now return `402 Payment Required`. The skill no longer treats Exa as zero-config.
 
 ## Request
 
 ```http
 POST https://api.exa.ai/search
 Content-Type: application/json
-x-api-key: <key>          ; optional
+x-api-key: <key>
 
 {
   "query": "<query string>",
@@ -116,12 +116,12 @@ curl -fsSL -X POST "https://api.exa.ai/search" \
 ## Quirks
 
 - **`text` field doubles as the snippet.** It is sometimes long-form summaries — useful for downstream LLMs but heavier than typical search snippets.
-- **Without an API key**, expect tighter rate limits (undocumented). Sign up if you need stable throughput.
+- **Anonymous calls return `402 Payment Required`** as of 2026. The skill now treats Exa like any other paid provider.
 - The optional `autopromptString` in the response is Exa's interpreted query — useful for debugging unexpected results.
 
 ## Pricing
 
-See the latest at [exa.ai/pricing](https://exa.ai/pricing). Free anonymous tier exists but is rate-limited.
+See the latest at [exa.ai/pricing](https://exa.ai/pricing). Pay-as-you-go with no anonymous tier.
 
 ## See also
 

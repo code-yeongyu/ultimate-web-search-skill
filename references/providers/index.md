@@ -8,7 +8,7 @@ The skill ships with 12 search providers behind a single CLI. This page is the r
 |---|---|---|---|---|---|---|
 | `duckduckgo` | none | partial | no | ~30 | always free | [duckduckgo.md](duckduckgo.md) |
 | `mwmbl` | none | yes | no | ~20 | always free | [mwmbl.md](mwmbl.md) |
-| `exa` | optional key | yes | no | 20 | anonymous tier | [exa.md](exa.md) |
+| `exa` | required | yes | no | 20 | none (paid only since 2026) | [exa.md](exa.md) |
 | `tavily` | required | yes | no | 20 | 1k/month | [tavily.md](tavily.md) |
 | `brave` | required | yes | no | 20 | $5/mo credit | [brave.md](brave.md) |
 | `serper` | required | yes | no | 20 | 2.5k credits | [serper.md](serper.md) |
@@ -27,7 +27,7 @@ The skill ships with 12 search providers behind a single CLI. This page is the r
 
 | Need | Provider |
 |---|---|
-| Free, no signup | `duckduckgo`, `mwmbl` |
+| Free, no signup | `duckduckgo`, `mwmbl` (the only truly free providers) |
 | Cheap raw web links | `tavily`, `brave`, `serper` |
 | Semantic / "find pages similar to X" | `exa` |
 | Recency-filtered news | `perplexity` (with `search_recency_filter`) |

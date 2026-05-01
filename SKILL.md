@@ -74,6 +74,26 @@ Use multi-provider when:
 
 The skill saves each provider's output independently, so partial failures still produce useful data.
 
+### Pattern 4: sequential fallback chain (config-driven)
+
+Add a `fallback` field to your config and the skill runs providers **sequentially**, stopping at the first one that returns results:
+
+```json
+{
+  "default": "brave",
+  "fallback": ["openai", "duckduckgo", "mwmbl"]
+}
+```
+
+Now `python3 scripts/web-search "<query>"` (no `--provider` flag) tries `brave` first; if it errors out OR returns 0 results, it falls through to `openai`; missing credentials silently skip a slot, so the chain proceeds to `duckduckgo`, etc. Footer reports `MODE: fallback` and `FALLBACK_TRIED: <providers that failed>`.
+
+Use a fallback chain when:
+- you want resilience against rate limits / outages on a paid provider
+- you want a free safety net under a paid primary
+- you're future-proofing — list `openai` in the chain today and it activates the moment you add an `apiKey`
+
+`--provider`, `--providers`, `--all` all override the chain — use those when you want a specific behavior for one call.
+
 ## Reading the results
 
 Every run writes to `<TMP_ROOT>/<run-id>/`. The path appears in stdout as `RESULT_FILE:`. Default `<TMP_ROOT>` is `/tmp/web-search` on macOS/Linux and `<system-temp>/web-search` on Windows.

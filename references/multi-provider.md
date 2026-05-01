@@ -4,12 +4,15 @@ The skill supports three execution modes: single provider, named subset, or ever
 
 ## Modes
 
-| Flag | Behavior | When to use |
+| Flag / config | Behavior | When to use |
 |---|---|---|
-| (none) | Use the configured `default` provider. | Routine searches; you trust one provider. |
+| (none) | Single provider — uses `default` from config. | Routine searches; you trust one provider. |
+| (none) + `fallback` in config | Sequential fallback chain — tries providers in order, stops on first success. | Resilience against rate limits / outages; future-proof slots for keys not yet pasted. |
 | `--provider <name>` | Force a single specific provider. | When you need a known feature (e.g. Perplexity recency filter, Anthropic dynamic filtering). |
 | `--providers a,b,c` | Run an explicit subset in parallel. | A/B compare two providers; combine independent index (Brave) with proxied Google (Serper). |
 | `--all` | Run every provider that has credentials, in parallel. | Comprehensive sweep; cost-tolerant; novel topic with sparse coverage. |
+
+`--provider`, `--providers`, `--all` all override the config's `fallback` chain. The chain only kicks in when none of those flags are passed.
 
 ## How parallelism works
 
@@ -128,6 +131,65 @@ python3 scripts/web-search --all --max-results 3 "..."
 ```
 
 `--all` fans out, but the per-provider `--max-results 3` keeps token cost low for the model-mediated providers (xAI, OpenAI, Anthropic). You still get 3 × N URLs to merge.
+
+## Sequential fallback chain (config-driven)
+
+Add `fallback` to your config and the skill runs providers in order, stopping at the first that returns results:
+
+```json
+{
+  "default": "brave",
+  "fallback": ["openai", "duckduckgo", "mwmbl"]
+}
+```
+
+Behavior:
+
+1. Start with `default`. If it errors (HTTP non-2xx, network error, etc.) or returns zero results, fall through.
+2. Walk `fallback` in order. Providers without configured credentials are silently skipped (logged as `(skipped: no credentials)` in `--list-providers`).
+3. Stop at the first provider that produces a non-empty `results[]`.
+4. Footer shows `MODE: fallback` and `FALLBACK_TRIED: <names>` listing every slot that fell through.
+
+`--list-providers` displays the resolved chain at the bottom:
+
+```
+Fallback chain:   brave -> openai (skipped: no credentials) -> duckduckgo -> mwmbl
+```
+
+### When to use a fallback chain
+
+| Situation | Why a chain helps |
+|---|---|
+| You have a paid primary (Brave / Tavily) and want a safety net | Paid provider hits its quota → free provider takes over without manual intervention. |
+| You want to future-proof a slot for a key you haven't pasted yet | List `openai` in `fallback` now; it auto-activates the moment you fill in `providers.openai.apiKey`. |
+| Your harness is non-interactive (CI, agent loop) | Single CLI invocation handles the failover internally — no shell-level retry logic to maintain. |
+| You want to escalate from cheap to expensive | Order by cost: `["duckduckgo", "tavily", "anthropic"]` — only pay for Anthropic if everything cheaper failed. |
+
+### Difference vs `--all`
+
+| Mode | Calls | Cost | Latency | Best for |
+|---|---|---|---|---|
+| `fallback` (config) | 1 to N (sequential, early-exit) | minimal — only pays for providers that actually run | shortest path; long only if all fall through | resilience under a primary |
+| `--all` (CLI) | N (parallel) | sum of all configured providers | bounded by the slowest | comprehensive comparison |
+| `--providers a,b,c` (CLI) | M (parallel, explicit subset) | sum of M | bounded by slowest of M | A/B testing two indexes |
+
+A chain is the right choice for "I want one good answer cheaply"; `--all` is the right choice for "I want every angle". Pick based on what the caller is going to do with the result.
+
+### Fall-through triggers
+
+The chain advances when the current provider:
+
+- returns a non-2xx HTTP status
+- fails to reach the network (DNS / TLS / timeout)
+- returns 200 but with `results: []` (empty result set)
+- has no credentials in the config (silently skipped, no error logged)
+
+The chain does **not** advance on:
+
+- 200 with at least one result (success — return immediately)
+- partial successes (e.g. 5 out of 10 results) — these still count as success
+
+If you want "always run the chain to completion regardless of partial success", use `--providers a,b,c` instead and merge the results with `jq`.
 
 ## Error isolation
 

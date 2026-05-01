@@ -27,6 +27,8 @@ Every invocation creates a directory `<TMP_ROOT>/<run-id>/` with this layout:
 {
   "query": "kubernetes 1.31 release notes",
   "ranAt": "2026-05-01T07:37:45+00:00",
+  "execMode": "single",
+  "chain": null,
   "providers": ["tavily", "brave"],
   "manifests": [
     /* one entry per successful provider */
@@ -42,9 +44,11 @@ Every invocation creates a directory `<TMP_ROOT>/<run-id>/` with this layout:
 |---|---|---|
 | `query` | string | The query as passed on the CLI. |
 | `ranAt` | ISO 8601 string | UTC timestamp of when the run started. |
+| `execMode` | `"single"` \| `"parallel"` \| `"fallback"` | Execution mode the skill picked based on flags + config. |
+| `chain` | string[] \| null | The full fallback chain (in order). Only populated when `execMode == "fallback"`. |
 | `providers` | string[] | Names of providers that returned successfully. |
 | `manifests` | object[] | Per-provider manifest objects (see below). |
-| `errors` | object[] | Per-provider error objects (see below). |
+| `errors` | object[] | Per-provider error objects (see below). In fallback mode, these are the providers that fell through. |
 | `runDir` | string | Absolute path to the run directory. |
 
 ## `<provider>.json` / per-manifest entry

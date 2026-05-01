@@ -1201,6 +1201,59 @@ def _extract_error_message(payload: dict[str, Any]) -> str | None:
     return None
 
 
+def search_with_fallback(
+    chain: list[str],
+    config: dict[str, Any],
+    *,
+    query: str,
+    max_results: int,
+    allowed_domains: list[str] | None,
+    blocked_domains: list[str] | None,
+    output_dir: Path,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Run providers sequentially in chain order, stopping at the first that
+    returns a non-empty result list.
+
+    Earlier failures are captured in `errors[]` so the caller can see what
+    was tried. The successful manifest (if any) is the only entry in
+    `manifests[]`.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    manifests: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+
+    for provider in chain:
+        outcome = _run_one_safely(
+            provider,
+            config,
+            query,
+            max_results,
+            allowed_domains,
+            blocked_domains,
+            output_dir,
+        )
+        if isinstance(outcome, ProviderError):
+            errors.append(
+                {"provider": outcome.provider, "error": str(outcome), "status": outcome.status}
+            )
+            continue
+        if outcome.get("results"):
+            manifests.append(outcome)
+            return manifests, errors
+        # 200 OK but zero results — record as a soft fallthrough and try the
+        # next provider. Keep the manifest available in `errors` so callers
+        # can still inspect what came back.
+        errors.append(
+            {
+                "provider": provider,
+                "error": "0 results — falling through to next in chain",
+                "status": outcome.get("status"),
+            }
+        )
+
+    return manifests, errors
+
+
 def search_many(
     providers: list[str],
     config: dict[str, Any],
@@ -1366,34 +1419,66 @@ def _split_csv(value: str | None) -> list[str] | None:
 def _resolve_provider_list(
     args: argparse.Namespace,
     config: dict[str, Any],
-) -> list[str]:
+) -> tuple[list[str], str]:
+    """Resolve which providers to call, and the execution mode.
+
+    Returns (providers, mode) where mode is one of:
+      - "single"   : one provider; run it directly
+      - "parallel" : multiple providers; run concurrently, aggregate all
+      - "fallback" : ordered chain; run sequentially, stop on first non-empty
+    """
     if args.all:
         configured = [p for p in PROVIDERS if _has_credentials(p, config["providers"].get(p, {}))]
         if not configured:
             raise ConfigError("No provider has credentials. See references/setup.md.")
-        return configured
+        return configured, "parallel"
     if args.providers:
         names = _split_csv(args.providers) or []
         for name in names:
             if name not in PROVIDERS:
                 raise ConfigError(f"Unknown provider '{name}'. Supported: {', '.join(PROVIDERS)}")
-        return names
+        return names, "parallel" if len(names) > 1 else "single"
     if args.provider:
         if args.provider not in PROVIDERS:
             raise ConfigError(f"Unknown provider '{args.provider}'. Supported: {', '.join(PROVIDERS)}")
-        return [args.provider]
+        return [args.provider], "single"
+
     default = config.get("default")
-    if not default:
+    raw_fallback = config.get("fallback")
+    fallback_chain: list[str] = []
+    if isinstance(raw_fallback, list):
+        fallback_chain = [name for name in raw_fallback if isinstance(name, str)]
+    elif isinstance(raw_fallback, str) and raw_fallback.strip():
+        fallback_chain = [raw_fallback.strip()]
+
+    chain: list[str] = []
+    if isinstance(default, str) and default.strip():
+        chain.append(default.strip())
+    for name in fallback_chain:
+        if name and name not in chain:
+            chain.append(name)
+    chain = [name for name in chain if name in PROVIDERS]
+
+    if not chain:
         raise ConfigError(
             "No default provider configured. Pass --provider/--providers/--all, "
-            "or set `default` in your config file."
+            "or set `default` (and optionally `fallback`) in your config file."
         )
-    if not _has_credentials(default, config["providers"].get(default, {})):
+
+    # Drop providers in the chain that have no credentials. Skipping is the
+    # whole point of a fallback chain — it lets a user configure ['brave',
+    # 'openai', 'duckduckgo'] today and start using openai automatically the
+    # moment they paste a key in.
+    runnable = [name for name in chain if _has_credentials(name, config["providers"].get(name, {}))]
+    if not runnable:
         raise ConfigError(
-            f"Default provider '{default}' has no credentials. Configure it in "
-            "your config file or set the matching env var (see references/setup.md)."
+            f"Default chain {chain} has no credentialed provider. Configure at least one, "
+            "or use --provider duckduckgo / --provider mwmbl."
         )
-    return [default]
+
+    if len(runnable) == 1:
+        return runnable, "single"
+    return runnable, "fallback"
 
 
 def _make_run_dir(tmp_dir: Path) -> Path:
@@ -1439,14 +1524,17 @@ def _print_machine_footer(
     manifests: list[dict[str, Any]],
     errors: list[dict[str, Any]],
     combined_path: Path,
+    *,
+    exec_mode: str = "single",
 ) -> None:
     sys.stdout.write("\n--- WEBSEARCH ---\n")
     sys.stdout.write(f"RESULT_FILE: {combined_path}\n")
     sys.stdout.write(f"RUN_DIR: {run_dir}\n")
+    sys.stdout.write(f"MODE: {exec_mode}\n")
     sys.stdout.write(f"PROVIDERS: {','.join(m['provider'] for m in manifests)}\n")
     sys.stdout.write(f"TOTAL_RESULTS: {sum(len(m.get('results') or []) for m in manifests)}\n")
     if errors:
-        sys.stdout.write(f"ERRORED: {','.join(e['provider'] for e in errors)}\n")
+        sys.stdout.write(f"FALLBACK_TRIED: {','.join(e['provider'] for e in errors)}\n")
 
 
 def cmd_list_providers(config: dict[str, Any]) -> int:
@@ -1463,7 +1551,29 @@ def cmd_list_providers(config: dict[str, Any]) -> int:
             notes.append("baseUrl-overridden")
         suffix = f"  ({', '.join(notes)})" if notes else ""
         print(f"{marker} {provider:<12}  {endpoint}{suffix}")
+
     print(f"\nDefault provider: {config.get('default') or '(none)'}")
+
+    raw_fallback = config.get("fallback")
+    fallback: list[str] = []
+    if isinstance(raw_fallback, list):
+        fallback = [name for name in raw_fallback if isinstance(name, str)]
+    elif isinstance(raw_fallback, str) and raw_fallback.strip():
+        fallback = [raw_fallback.strip()]
+
+    if fallback:
+        chain: list[str] = []
+        default = config.get("default")
+        if isinstance(default, str) and default.strip():
+            chain.append(default.strip())
+        for name in fallback:
+            if name not in chain:
+                chain.append(name)
+        annotated: list[str] = []
+        for name in chain:
+            credentialed = _has_credentials(name, config["providers"].get(name, {}))
+            annotated.append(name if credentialed else f"{name} (skipped: no credentials)")
+        print(f"Fallback chain:   {' -> '.join(annotated)}")
     return 0
 
 
@@ -1542,7 +1652,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
-        providers = _resolve_provider_list(args, config)
+        providers, exec_mode = _resolve_provider_list(args, config)
     except ConfigError as exc:
         print(f"config error: {exc}", file=sys.stderr)
         return 2
@@ -1561,20 +1671,33 @@ def main(argv: list[str] | None = None) -> int:
     tmp_root = Path(args.tmp_dir or config.get("tmpDir") or DEFAULT_TMP_DIR).expanduser()
     run_dir = _make_run_dir(tmp_root)
 
-    manifests, errors = search_many(
-        providers,
-        config,
-        query=args.query,
-        max_results=max_results,
-        allowed_domains=allowed,
-        blocked_domains=blocked,
-        output_dir=run_dir,
-        parallelism=args.parallelism,
-    )
+    if exec_mode == "fallback":
+        manifests, errors = search_with_fallback(
+            providers,
+            config,
+            query=args.query,
+            max_results=max_results,
+            allowed_domains=allowed,
+            blocked_domains=blocked,
+            output_dir=run_dir,
+        )
+    else:
+        manifests, errors = search_many(
+            providers,
+            config,
+            query=args.query,
+            max_results=max_results,
+            allowed_domains=allowed,
+            blocked_domains=blocked,
+            output_dir=run_dir,
+            parallelism=args.parallelism,
+        )
 
     combined_payload = {
         "query": args.query,
         "ranAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "execMode": exec_mode,
+        "chain": providers if exec_mode == "fallback" else None,
         "providers": [m["provider"] for m in manifests],
         "manifests": manifests,
         "errors": errors,
@@ -1602,7 +1725,7 @@ def main(argv: list[str] | None = None) -> int:
     elif not args.no_preview:
         _print_preview(manifests, errors)
 
-    _print_machine_footer(run_dir, manifests, errors, combined_path)
+    _print_machine_footer(run_dir, manifests, errors, combined_path, exec_mode=exec_mode)
     return 0 if manifests else 1
 
 

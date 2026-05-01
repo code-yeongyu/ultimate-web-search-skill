@@ -185,7 +185,7 @@ The shebang `#!/usr/bin/env python3` is ignored on Windows — invoke `python` (
 | `openai` | required | Web search synthesized by GPT |
 | `anthropic` | required | Web search synthesized by Claude |
 
-Full catalog with API shapes, server caps, and quirks: [`references/providers.md`](references/providers.md).
+Full catalog with API shapes, server caps, and quirks: [`references/providers/index.md`](references/providers/index.md). Each provider has its own dedicated page (e.g. [`providers/tavily.md`](references/providers/tavily.md), [`providers/anthropic.md`](references/providers/anthropic.md)).
 
 ## Domain filtering
 
@@ -196,7 +196,7 @@ python3 scripts/web-search "..." --include docs.python.org,python.org
 python3 scripts/web-search "..." --exclude reddit.com,medium.com
 ```
 
-Both `--include` and `--exclude` accept comma-separated lists. Some providers (z-ai, xAI) have stricter caps — see [`references/providers.md`](references/providers.md). Allowed and blocked are mutually exclusive at call time.
+Both `--include` and `--exclude` accept comma-separated lists. Some providers (z-ai, xAI) have stricter caps — see the per-provider pages under [`references/providers/`](references/providers/). Allowed and blocked are mutually exclusive at call time.
 
 ## Cost awareness
 
@@ -224,7 +224,7 @@ The raw upstream response is always saved at `<run-dir>/<provider>-raw.json` so 
 
 | File | Contents |
 |---|---|
-| [`references/providers.md`](references/providers.md) | All 12 providers: endpoint, auth, request/response shape, quirks, server caps |
+| [`references/providers/index.md`](references/providers/index.md) + per-provider pages | Each of the 12 providers has its own page: endpoint, auth, request/response shape, setup, curl recipe, quirks, baseUrl pattern. The index has the comparison table and selection guide. |
 | [`references/setup.md`](references/setup.md) | Step-by-step API key acquisition for each provider |
 | [`references/pipelines.md`](references/pipelines.md) | rg / jq / awk recipes for filtering and combining results |
 | [`references/curl-recipes.md`](references/curl-recipes.md) | Direct curl invocations per provider — Python-less fallback |

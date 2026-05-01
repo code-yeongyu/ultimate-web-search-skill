@@ -1,76 +1,88 @@
 {
-  "$schema": "Documented in references/providers.md and references/setup.md",
-  "$comment_default": "Provider used when --provider/--all is not given on the CLI.",
+  "$schema": "Documented in references/providers/index.md and references/setup.md",
+  "$comment_default": "Provider used when --provider/--all is not given on the CLI. Skill auto-picks duckduckgo if you omit this.",
   "default": "tavily",
 
-  "$comment_max_results": "Default cap for results per provider. Each provider clamps to its own server-side max (see references/providers.md).",
+  "$comment_max_results": "Default cap for results per provider. Each provider clamps to its own server-side max (see references/providers/<name>.md).",
   "maxResults": 10,
 
-  "$comment_providers": "Configure ONLY the providers you have credentials for. Unconfigured providers are silently skipped (no error, no fake results).",
+  "$comment_baseurl": "Every provider supports an optional `baseUrl` override. Use it for self-hosted proxies, regional mirrors (e.g. EU endpoints), corporate gateways, on-premise deployments, or local mocks. The override fully replaces the default endpoint - no concatenation. See references/base-urls.md.",
+
+  "$comment_providers": "Configure ONLY the providers you have credentials for. Unconfigured providers are silently skipped (no error, no fake results). The two zero-config providers (duckduckgo, mwmbl) require no entry here - they always work.",
   "providers": {
     "exa": {
-      "apiKey": "EXA_API_KEY_OPTIONAL_BUT_HIGHER_QUOTA_WITH_KEY"
+      "$comment": "Anonymous tier works without apiKey but with stricter quotas.",
+      "apiKey": "EXA_API_KEY_OPTIONAL",
+      "$baseUrl_default": "https://api.exa.ai/search",
+      "baseUrl": null
     },
     "tavily": {
-      "apiKey": "tvly-XXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+      "apiKey": "tvly-XXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "$baseUrl_default": "https://api.tavily.com/search",
+      "baseUrl": null
     },
     "brave": {
-      "apiKey": "BSAxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      "apiKey": "BSAxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "$baseUrl_default": "https://api.search.brave.com/res/v1/web/search",
+      "baseUrl": null
     },
     "serper": {
-      "apiKey": "0123456789abcdef0123456789abcdef01234567"
+      "apiKey": "0123456789abcdef0123456789abcdef01234567",
+      "$baseUrl_default": "https://google.serper.dev/search",
+      "baseUrl": null
     },
     "google-cse": {
       "apiKey": "AIzaXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
-      "searchEngineId": "017576662512468239146:omuauf_lfve"
+      "searchEngineId": "017576662512468239146:omuauf_lfve",
+      "$baseUrl_default": "https://customsearch.googleapis.com/customsearch/v1",
+      "baseUrl": null
     },
     "z-ai": {
-      "apiKey": "Bearer-token-from-z.ai"
+      "apiKey": "Bearer-token-from-z.ai",
+      "$comment_searchEngine": "OPTIONAL. Defaults to 'search-prime'. Override if z.ai exposes other engines.",
+      "searchEngine": null,
+      "$baseUrl_default": "https://api.z.ai/api/paas/v4/web_search",
+      "baseUrl": null
     },
     "perplexity": {
       "apiKey": "pplx-XXXXXXXXXXXXXXXXXXXXXXXXXXXX",
-      "$comment_model": "OPTIONAL. Perplexity has a pure /search endpoint that does NOT require a model. Leave model unset (or null) to use it. If you set model, the skill switches to /chat/completions with sonar-* models which generate an answer in addition to results.",
+      "$comment_model": "OPTIONAL. Perplexity's /search endpoint does NOT require a model. Leave model unset (null) to use the cheap pure-search endpoint. If you set a sonar-* model, the skill switches to /chat/completions which generates an answer with citations.",
       "model": null,
-      "$baseUrl_default": "https://api.perplexity.ai/search (pure search) | https://api.perplexity.ai/chat/completions (sonar)",
+      "$baseUrl_default": "https://api.perplexity.ai/search (pure) | https://api.perplexity.ai/chat/completions (sonar mode)",
       "baseUrl": null
     },
     "xai": {
       "apiKey": "xai-XXXXXXXXXXXXXXXXXXXXXXXX",
-      "$comment_model": "OPTIONAL. xAI search lives behind a model (Responses API + web_search tool). Default is grok-4 if you omit this. Set explicitly only if you want a specific Grok variant.",
+      "$comment_model": "OPTIONAL. xAI's web_search tool requires a model. Skill default is grok-4.3 (xAI's general recommendation). Set explicitly only if you want a different Grok variant.",
       "model": null,
       "$baseUrl_default": "https://api.x.ai/v1/responses",
       "baseUrl": null
     },
     "openai": {
       "apiKey": "sk-proj-XXXXXXXXXXXXXXXXXXXX",
-      "$comment_model": "OPTIONAL. OpenAI hosted web search lives behind a model (Responses API + web_search tool). Default picked by the skill if omitted. Set only if you want a specific GPT variant.",
+      "$comment_model": "OPTIONAL. OpenAI's web_search tool requires a model. Skill default is gpt-5.4-mini (cheap, fast, supports web_search). Set 'gpt-5.5' or 'gpt-5.5-pro' for higher synthesis quality at higher cost.",
       "model": null,
+      "$comment_searchContextSize": "OPTIONAL. low|medium|high - controls token budget for search context per call.",
       "searchContextSize": "medium",
-      "$comment_modes": "live = real-time web; cached = OpenAI snapshot",
+      "$comment_mode": "OPTIONAL. live = real-time web access (default), cached = OpenAI snapshot only.",
       "mode": "live",
+      "$comment_maxToolCalls": "OPTIONAL integer. Caps total web_search invocations per request. Useful for cost control with agentic loops.",
+      "maxToolCalls": null,
       "$baseUrl_default": "https://api.openai.com/v1/responses",
       "baseUrl": null
     },
     "anthropic": {
       "apiKey": "sk-ant-XXXXXXXXXXXXXXXXXXXX",
-      "$comment_model": "OPTIONAL. Anthropic web_search tool runs through Messages API + a Claude model. Default picked by the skill if omitted.",
+      "$comment_model": "OPTIONAL. Anthropic's web_search tool requires a Claude model. Skill default is claude-sonnet-4-6 (current GA Sonnet supporting web_search_20260209 with dynamic filtering).",
       "model": null,
-      "$comment_max_uses": "How many search calls Claude is allowed to make per request. Caps cost. Default 5.",
+      "$comment_toolVersion": "OPTIONAL. Defaults to web_search_20260209 (latest, with dynamic filtering). Pin to web_search_20250305 if you need ZDR eligibility (older basic tool).",
+      "toolVersion": null,
+      "$comment_maxUses": "OPTIONAL. Caps how many search calls Claude can make per request. Defaults to 5. Lower for predictable cost.",
       "maxUses": 5,
+      "$comment_maxTokens": "OPTIONAL. max_tokens in the Messages API request. Default 2048.",
+      "maxTokens": null,
       "$baseUrl_default": "https://api.anthropic.com/v1/messages",
       "baseUrl": null
-    }
-  },
-    "xai": {
-      "apiKey": "xai-XXXXXXXXXXXXXXXXXXXXXXXX",
-      "model": "grok-4.3"
-    },
-    "openai": {
-      "apiKey": "sk-proj-XXXXXXXXXXXXXXXXXXXX",
-      "model": "gpt-5.5",
-      "searchContextSize": "medium",
-      "$comment_modes": "live = real-time web; cached = OpenAI snapshot",
-      "mode": "live"
     }
   },
 
@@ -78,6 +90,6 @@
   "allowedDomains": [],
   "blockedDomains": [],
 
-  "$comment_temp_dir": "Where raw + normalized result JSON files are written. Override via $WEBSEARCH_TMP_DIR or --tmp-dir.",
-  "tmpDir": "/tmp/web-search"
+  "$comment_temp_dir": "Where raw + normalized result JSON files are written. Override via $WEBSEARCH_TMP_DIR or --tmp-dir. Defaults to /tmp/web-search on macOS/Linux and tempfile.gettempdir()/web-search on Windows.",
+  "tmpDir": null
 }

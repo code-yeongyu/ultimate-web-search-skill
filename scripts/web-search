@@ -75,13 +75,15 @@ DEFAULT_ENDPOINTS: dict[str, str] = {
 }
 
 # Sensible model defaults for providers that require a model. Overridable per
-# config or per CLI flag.
+# config or per CLI flag. Picked to optimize cost-per-search:
+#  - openai: gpt-5.4-mini — cheap, supports web_search tool, fast
+#  - anthropic: claude-sonnet-4-6 — current GA Sonnet supporting web_search_20260209
+#  - xai: grok-4.3 — xAI's general-recommendation model for tool calling
+#  - perplexity: sonar-pro — only used in sonar mode (model explicitly set)
 DEFAULT_MODELS: dict[str, str] = {
     "xai": "grok-4.3",
-    "openai": "gpt-5.5",
+    "openai": "gpt-5.4-mini",
     "anthropic": "claude-sonnet-4-6",
-    # Perplexity sonar mode default; only used when user explicitly sets a model
-    # to switch from the pure /search endpoint to the chat completions one.
     "perplexity": "sonar-pro",
 }
 
@@ -1211,7 +1213,13 @@ def search_many(
     output_dir: Path,
     parallelism: int,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Run multiple providers concurrently. Return (manifests, errors)."""
+    """Run multiple providers concurrently using a thread pool.
+
+    Threads are the right primitive here. Every provider call is a single
+    HTTP request, so we are I/O-bound, the GIL is released while urllib
+    waits on the socket, and thread startup is free relative to the 300 ms-
+    30 s a real API call takes.
+    """
     output_dir.mkdir(parents=True, exist_ok=True)
     manifests: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []

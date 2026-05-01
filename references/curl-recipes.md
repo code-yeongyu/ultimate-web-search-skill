@@ -163,7 +163,7 @@ curl -fsSL -X POST "https://api.openai.com/v1/responses" \
   -H "Authorization: Bearer ${OPENAI_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gpt-5.5",
+    "model": "gpt-5.4-mini",
     "input": "what was a positive news story from today",
     "tools": [{
       "type": "web_search",

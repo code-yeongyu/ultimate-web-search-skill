@@ -239,7 +239,7 @@ Pricing: $5/1k `web_search` tool calls plus standard model token costs.
      "providers": {
        "openai": {
          "apiKey": "sk-proj-...",
-         "model": "gpt-5.5",
+         "model": "gpt-5.4-mini",
          "searchContextSize": "medium",
          "mode": "live"
        }

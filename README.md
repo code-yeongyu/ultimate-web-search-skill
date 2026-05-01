@@ -34,7 +34,8 @@ Agent harnesses already have a way to load skills on demand. Embedding web searc
 
 Every provider supports a **`baseUrl` override** for self-hosted proxies, regional mirrors, corporate gateways, or local mocks. See [`references/base-urls.md`](references/base-urls.md).
 
-Full provider catalog with endpoints, request/response shapes, and quirks: [`references/providers.md`](references/providers.md).
+Full provider catalog with endpoints, request/response shapes, and quirks: [`references/providers/index.md`](references/providers/index.md). Each provider has its own dedicated reference page with API spec, setup, curl recipe, and quirks all in one place.
+
 Setup instructions for each provider's API key: [`references/setup.md`](references/setup.md).
 
 ## Quick start
@@ -88,11 +89,24 @@ web-search/
 ├── scripts/
 │   └── web-search                # Single-file Python 3 entry point (stdlib only)
 ├── references/
-│   ├── providers.md              # API endpoints, auth headers, request/response shapes
-│   ├── setup.md                  # Per-provider API key acquisition guides
+│   ├── providers/                # One file per provider — full API spec, setup, curl, quirks
+│   │   ├── index.md              # Comparison table, selection guide, "adding a provider"
+│   │   ├── duckduckgo.md         # Free, no auth — Instant Answer API
+│   │   ├── mwmbl.md              # Free, no auth — open-source independent index
+│   │   ├── exa.md                # Optional key — semantic search
+│   │   ├── tavily.md             # Required — LLM-friendly clean snippets
+│   │   ├── brave.md              # Required — independent index
+│   │   ├── serper.md             # Required — Google's organic via paid proxy
+│   │   ├── google-cse.md         # Required + CSE id — official Google
+│   │   ├── z-ai.md               # Required — Chinese-language coverage
+│   │   ├── perplexity.md         # Required — pure /search OR sonar
+│   │   ├── xai.md                # Required + model — Grok web_search + x_search
+│   │   ├── openai.md             # Required + model — Responses API + web_search
+│   │   └── anthropic.md          # Required + model — Messages API + web_search
+│   ├── setup.md                  # Per-provider API key acquisition guides (cross-cutting)
 │   ├── pipelines.md              # rg/jq/grep filtering recipes
 │   ├── multi-provider.md         # Parallel search strategies + consensus ranking
-│   ├── curl-recipes.md           # Provider-by-provider curl one-liners (Python-less fallback)
+│   ├── curl-recipes.md           # All curl one-liners in one place (Python-less fallback)
 │   ├── result-schema.md          # Canonical normalized output format
 │   ├── platform-notes.md         # macOS / Linux / Windows / WSL / containers
 │   └── base-urls.md              # baseUrl override patterns (proxies, gateways, mocks)

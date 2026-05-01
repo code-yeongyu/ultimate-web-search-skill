@@ -25,7 +25,6 @@ import re
 import ssl
 import sys
 import tempfile
-import threading
 import time
 import urllib.error
 import urllib.parse
@@ -912,15 +911,28 @@ def build_openai(cfg, query, max_results, allowed, blocked):
 def normalize_responses_api(payload: dict[str, Any], *, fallback_provider: str | None = None) -> list[dict[str, Any]]:
     """Normalize OpenAI-style Responses API output (used by xai + openai).
 
-    Walks `output[]` for `web_search_call` (contains query+sources) and
-    `message` (contains text + url_citation annotations). Falls back to the
-    top-level `citations` list when annotations are empty.
+    Walks `output[]` for two distinct sources of URLs:
+
+      * `message.content[].annotations[]` — direct OpenAI / xAI shape, gives
+        `title`, `url`, and `cited_text`.
+      * `web_search_call.action` — present in three forms in the wild:
+          - `action.type == "search"`     : has `queries[]`, no URL
+          - `action.type == "open_page"`  : has `url`
+          - `action.type == "find_in_page"`: has `url` and `pattern`
+          - `action.sources[]`            : xAI legacy shape with title+url
+
+    Quotio (OpenAI proxy) returns empty annotations and exposes URLs only
+    through `action.url` (open_page / find_in_page actions). Direct OpenAI
+    returns rich annotations. Both must work.
+
+    Final fallback: top-level `citations[]` (xAI legacy bare-URL list).
     """
     out: list[dict[str, Any]] = []
     output = payload.get("output") if isinstance(payload.get("output"), list) else []
 
     text = ""
     annotations: list[Any] = []
+    pages_visited: list[tuple[str, str | None]] = []  # (url, optional title)
     sources_from_call: list[Any] = []
 
     for item in output:
@@ -932,6 +944,9 @@ def normalize_responses_api(payload: dict[str, Any], *, fallback_provider: str |
             for src in action.get("sources") or []:
                 if isinstance(src, dict):
                     sources_from_call.append(src)
+            url = action.get("url") if isinstance(action.get("url"), str) else None
+            if url:
+                pages_visited.append((url, action.get("title") if isinstance(action.get("title"), str) else None))
         elif item_type == "message":
             for content in item.get("content") or []:
                 if not isinstance(content, dict):
@@ -941,7 +956,9 @@ def normalize_responses_api(payload: dict[str, Any], *, fallback_provider: str |
                 if isinstance(content.get("annotations"), list):
                     annotations.extend(content["annotations"])
 
-    # Prefer annotations because they have title + url + cited span.
+    snippet_default = text or None
+
+    # Prefer annotations because they include title + cited span.
     for ann in annotations:
         if not isinstance(ann, dict):
             continue
@@ -950,7 +967,7 @@ def normalize_responses_api(payload: dict[str, Any], *, fallback_provider: str |
             result = _make_result(
                 ann.get("title") or ann.get("url"),
                 ann.get("url"),
-                snippet=cited or text or None,
+                snippet=cited or snippet_default,
             )
             if result:
                 out.append(result)
@@ -958,28 +975,84 @@ def normalize_responses_api(payload: dict[str, Any], *, fallback_provider: str |
     if out:
         return out
 
-    # Fallback: web_search_call.action.sources (xAI) when annotations missing.
-    for src in sources_from_call:
-        url = src.get("url")
-        title = src.get("title") or url
-        if isinstance(url, str):
-            result = _make_result(title, url, snippet=text or None)
-            if result:
-                out.append(result)
+    # Quotio path: use the URLs the model actually opened during the search.
+    seen_urls: set[str] = set()
+    for url, title in pages_visited:
+        if url in seen_urls:
+            continue
+        seen_urls.add(url)
+        display_title = title or _title_from_url(url)
+        result = _make_result(display_title, url, snippet=snippet_default)
+        if result:
+            out.append(result)
     if out:
         return out
 
-    # Last fallback: top-level `citations` list (xAI legacy shape).
+    # xAI legacy: web_search_call.action.sources[]
+    for src in sources_from_call:
+        url = src.get("url")
+        if not isinstance(url, str) or url in seen_urls:
+            continue
+        seen_urls.add(url)
+        title = src.get("title") or url
+        result = _make_result(title, url, snippet=snippet_default)
+        if result:
+            out.append(result)
+    if out:
+        return out
+
+    # Fallback: top-level citations[] (xAI legacy bare-URL list).
     citations = payload.get("citations") if isinstance(payload.get("citations"), list) else []
     for raw in citations:
         url = raw if isinstance(raw, str) else (raw.get("url") if isinstance(raw, dict) else None)
-        if not isinstance(url, str):
+        if not isinstance(url, str) or url in seen_urls:
             continue
+        seen_urls.add(url)
         title = (raw.get("title") if isinstance(raw, dict) else None) or url
-        result = _make_result(title, url, snippet=text or None)
+        result = _make_result(title, url, snippet=snippet_default)
         if result:
             out.append(result)
+    if out:
+        return out
+
+    # Last-resort fallback: extract URLs the model cited inside its synthesis
+    # text. Hits the case where the model used web_search internally but did
+    # not emit explicit `open_page` actions or `url_citation` annotations
+    # (observed with some Quotio responses to conceptual queries). Prefer
+    # markdown links `[label](url)` for clean titles, then bare URLs.
+    if text:
+        # `[label](https://...)` — capture label and URL.
+        for label, url in re.findall(r"\[([^\]]+)\]\((https?://[^\s)]+)\)", text):
+            url = url.rstrip(".,;:")
+            if url in seen_urls:
+                continue
+            seen_urls.add(url)
+            result = _make_result(label.strip() or _title_from_url(url), url, snippet=snippet_default)
+            if result:
+                out.append(result)
+        # Bare URLs not already captured above.
+        for url in re.findall(r"https?://[^\s)>\]]+", text):
+            url = url.rstrip(".,;:)")
+            if url in seen_urls:
+                continue
+            seen_urls.add(url)
+            result = _make_result(_title_from_url(url), url, snippet=snippet_default)
+            if result:
+                out.append(result)
     return out
+
+
+def _title_from_url(url: str) -> str:
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        host = parsed.netloc or url
+        path = parsed.path.rstrip("/")
+        if path:
+            tail = path.rsplit("/", 1)[-1]
+            return f"{host} — {tail}" if tail else host
+        return host
+    except Exception:  # noqa: BLE001
+        return url
 
 
 def build_anthropic(cfg, query, max_results, allowed, blocked):

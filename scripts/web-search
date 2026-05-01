@@ -921,9 +921,9 @@ def normalize_responses_api(payload: dict[str, Any], *, fallback_provider: str |
           - `action.type == "find_in_page"`: has `url` and `pattern`
           - `action.sources[]`            : xAI legacy shape with title+url
 
-    Quotio (OpenAI proxy) returns empty annotations and exposes URLs only
-    through `action.url` (open_page / find_in_page actions). Direct OpenAI
-    returns rich annotations. Both must work.
+    Some OpenAI-compatible proxies / gateways return empty annotations and
+    expose URLs only through `action.url` (open_page / find_in_page
+    actions). Direct OpenAI returns rich annotations. Both must work.
 
     Final fallback: top-level `citations[]` (xAI legacy bare-URL list).
     """
@@ -975,7 +975,8 @@ def normalize_responses_api(payload: dict[str, Any], *, fallback_provider: str |
     if out:
         return out
 
-    # Quotio path: use the URLs the model actually opened during the search.
+    # Proxy/gateway path: use the URLs the model actually opened during the
+    # search (open_page / find_in_page actions).
     seen_urls: set[str] = set()
     for url, title in pages_visited:
         if url in seen_urls:
@@ -1018,7 +1019,7 @@ def normalize_responses_api(payload: dict[str, Any], *, fallback_provider: str |
     # Last-resort fallback: extract URLs the model cited inside its synthesis
     # text. Hits the case where the model used web_search internally but did
     # not emit explicit `open_page` actions or `url_citation` annotations
-    # (observed with some Quotio responses to conceptual queries). Prefer
+    # (observed with some proxy responses to conceptual queries). Prefer
     # markdown links `[label](url)` for clean titles, then bare URLs.
     if text:
         # `[label](https://...)` — capture label and URL.

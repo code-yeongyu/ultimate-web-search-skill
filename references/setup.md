@@ -269,7 +269,7 @@ Pricing: $10/1k `web_search` tool calls plus model token costs. Set `mode` to `c
 ## anthropic
 
 1. Get an API key from <https://console.anthropic.com/settings/keys> (`sk-ant-...`).
-2. Make sure your account has access to Claude models that support the `web_search` tool (Claude Opus 4.x, Sonnet 4.x, Haiku 4.x).
+2. Make sure your account has access to Claude models that support the `web_search` tool (Claude Fable 5, Opus 4.x, Sonnet 4.x, Haiku 4.x).
 3. Config:
    ```json
    {

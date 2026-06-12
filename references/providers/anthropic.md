@@ -70,7 +70,8 @@ Optional config fields:
 
 | Model | `_20250305` | `_20260209` |
 |---|---|---|
-| `claude-opus-4-7` / `4-6` | ✅ | ✅ |
+| `claude-fable-5` | ✅ | ✅ |
+| `claude-opus-4-8` / `4-7` / `4-6` | ✅ | ✅ |
 | `claude-sonnet-4-6` (default) | ✅ | ✅ |
 | `claude-opus-4-5` / `4-1` / `4-0` | ✅ | ❌ |
 | `claude-sonnet-4-5` / `4-0` | ✅ | ❌ |
